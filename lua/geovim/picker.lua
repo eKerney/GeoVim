@@ -45,6 +45,11 @@ function M.files(opts)
 
   local extensions = config().extensions
 
+  -- Metadata previewer when it can resolve a python and the script; otherwise the
+  -- stock file previewer so the picker still works. preview.lua returns nil rather
+  -- than failing, which keeps this decision in one place.
+  local previewer = require("geovim.preview").new(opts) or conf.file_previewer(opts)
+
   pickers.new(opts, {
     prompt_title = "GeoVim",
     -- gen_from_file gives the entry a filename (so <CR> opens it), an ordinal
@@ -58,7 +63,7 @@ function M.files(opts)
       nil,
       opts.cwd
     ),
-    previewer = conf.file_previewer(opts),
+    previewer = previewer,
     sorter = conf.file_sorter(opts),
   }):find()
 end

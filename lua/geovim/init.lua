@@ -13,6 +13,16 @@ M.defaults = {
   keymaps = {
     files = "<leader>gv",
   },
+
+  -- Metadata preview in the picker (features, bbox, CRS, fields).
+  -- python: explicit interpreter; nil = first of python3/python on PATH.
+  -- Point it at a venv with pyogrio installed for exact counts and real CRS on
+  -- KML/GPX/GPKG; otherwise a stdlib fallback handles GeoJSON/CSV/KML.
+  preview = {
+    enabled = true,
+    python = nil,
+    timeout_ms = 5000,
+  },
 }
 
 M.config = vim.deepcopy(M.defaults)
