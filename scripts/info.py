@@ -25,8 +25,8 @@ import json
 import os
 import sys
 
-MAX_FULL_PARSE = 64 * 1024 * 1024      # don't json.load() anything bigger
-SAMPLE_COORDS = 50000                  # cap bbox scanning for huge bare files
+MAX_FULL_PARSE = 64 * 1024 * 1024  # don't json.load() anything bigger
+SAMPLE_COORDS = 50000  # cap bbox scanning for huge bare files
 
 
 def human(n):
@@ -43,7 +43,7 @@ def try_pyogrio(path):
         return None
     try:
         info = pyogrio.read_info(path)
-    except Exception as exc:                       # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
         return {"notes": [f"pyogrio: {type(exc).__name__}: {exc}"]}
     out: dict = {"engine": "pyogrio"}
     if info.get("features") is not None:
@@ -66,14 +66,19 @@ def bbox_of_coords(coords, acc, depth=0):
     """Walk arbitrarily nested GeoJSON coordinate arrays without allocs."""
     if depth > 6:
         return
-    if len(coords) >= 2 and isinstance(coords[0], (int, float)) \
-       and isinstance(coords[1], (int, float)):
+    if (
+        len(coords) >= 2
+        and isinstance(coords[0], (int, float))
+        and isinstance(coords[1], (int, float))
+    ):
         x, y = float(coords[0]), float(coords[1])
         if acc[0] is None:
             acc[:] = [x, y, x, y]
         else:
-            acc[0] = min(acc[0], x); acc[1] = min(acc[1], y)
-            acc[2] = max(acc[2], x); acc[3] = max(acc[3], y)
+            acc[0] = min(acc[0], x)
+            acc[1] = min(acc[1], y)
+            acc[2] = max(acc[2], x)
+            acc[3] = max(acc[3], y)
         return
     for c in coords:
         bbox_of_coords(c, acc, depth + 1)
@@ -82,20 +87,25 @@ def bbox_of_coords(coords, acc, depth=0):
 def from_geojson(path, size):
     out: dict = {"format": "geojson"}
     if size > MAX_FULL_PARSE:
-        out["notes"] = [f"{human(size)} is over the {human(MAX_FULL_PARSE)} "
-                        "full-parse cap; showing type only"]
+        out["notes"] = [
+            f"{human(size)} is over the {human(MAX_FULL_PARSE)} "
+            "full-parse cap; showing type only"
+        ]
         return out
     try:
         with open(path, "r", encoding="utf-8", errors="replace") as fh:
             doc = json.load(fh)
-    except Exception as exc:                       # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
         out["notes"] = [f"not valid JSON: {type(exc).__name__}"]
         return out
     if isinstance(doc, dict) and doc.get("type") == "FeatureCollection":
         feats = doc.get("features") or []
         out["rows"] = len(feats)
-        geoms = {f.get("geometry", {}).get("type") for f in feats
-                 if isinstance(f, dict) and f.get("geometry")}
+        geoms = {
+            f.get("geometry", {}).get("type")
+            for f in feats
+            if isinstance(f, dict) and f.get("geometry")
+        }
         if geoms:
             out["geometry"] = sorted(g for g in geoms if g)
         props = feats[0].get("properties") if feats else None
@@ -110,7 +120,8 @@ def from_geojson(path, size):
             out["bbox"] = [round(v, 6) for v in acc]
         if len(feats) > SAMPLE_COORDS:
             out.setdefault("notes", []).append(
-                f"bbox from first {SAMPLE_COORDS} features")
+                f"bbox from first {SAMPLE_COORDS} features"
+            )
         # GeoJSON is WGS84 by spec (RFC 7946)
         out["crs"] = "OGC:CRS84"
     elif isinstance(doc, dict):
@@ -121,6 +132,7 @@ def from_geojson(path, size):
 
 def from_csv(path):
     import csv
+
     out: dict = {"format": "csv"}
     try:
         with open(path, "r", encoding="utf-8", errors="replace", newline="") as fh:
@@ -131,7 +143,7 @@ def from_csv(path):
                 return out
             out["fields"] = header
             out["rows"] = sum(1 for _ in rd)
-    except Exception as exc:                       # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
         out["notes"] = [f"{type(exc).__name__}: {exc}"]
         return out
     low = [h.strip().lower() for h in out.get("fields", [])]
@@ -142,17 +154,19 @@ def from_csv(path):
     for lon in ("lon", "lng", "long", "longitude", "x"):
         if lon in low:
             out.setdefault("notes", []).append(
-                f"longitude column: {out['fields'][low.index(lon)]}")
+                f"longitude column: {out['fields'][low.index(lon)]}"
+            )
             break
     return out
 
 
 def from_xml(path, fmt):
     import xml.etree.ElementTree as ET
+
     out: dict = {"format": fmt}
     try:
         tree = ET.parse(path)
-    except Exception as exc:                       # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
         out["notes"] = [f"{type(exc).__name__}: {exc}"]
         return out
     root = tree.getroot()
@@ -223,8 +237,10 @@ def main():
     elif ext in ("kml", "gpx"):
         out.update(from_xml(path, ext))
     elif ext == "topojson":
-        out["notes"] = ["topojson: install pyogrio for object counts "
-                        "(bare JSON has no feature list)"]
+        out["notes"] = [
+            "topojson: install pyogrio for object counts "
+            "(bare JSON has no feature list)"
+        ]
     elif ext == "kmz":
         out["notes"] = ["kmz is a zip; install pyogrio to read it"]
     else:
